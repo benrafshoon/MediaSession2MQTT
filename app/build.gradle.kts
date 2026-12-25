@@ -11,8 +11,8 @@ android {
         applicationId = "be.digitalia.mediasession2mqtt"
         minSdk = 22
         targetSdk = 37
-        versionCode = 2200117
-        versionName = "1.1.7-fork.1"
+        versionCode = 2200118
+        versionName = "1.1.7-fork.2"
 
         androidResources.localeFilters += listOf("en")
     }

@@ -6,11 +6,10 @@ class Sensor(
     val icon: String,
     val subTopic: String,
     val deviceClass: String? = null,
-    val unitOfMeasurement: String? = null
+    val unitOfMeasurement: String? = null,
+    val type: String = "sensor",
+    val contentType: String? = null
 ) {
-    val type: String
-        get() = "sensor"
-
     fun getUniqueId(deviceId: Int): String {
         return "mediasession_${deviceId}_$serializedName"
     }

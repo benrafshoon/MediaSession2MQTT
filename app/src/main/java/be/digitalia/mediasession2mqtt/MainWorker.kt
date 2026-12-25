@@ -13,9 +13,12 @@ import be.digitalia.mediasession2mqtt.mediasession.playbackStateFlow
 import be.digitalia.mediasession2mqtt.mqtt.MQTTPublishClient
 import be.digitalia.mediasession2mqtt.mqtt.MQTTQoSLevel
 import be.digitalia.mediasession2mqtt.mqtt.tryConnectAndPublish
+import be.digitalia.mediasession2mqtt.mqttmediaplayer.ArtworkSource
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.MQTTMediaMetadata
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.MQTTPlaybackState
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.getPlayingPositionDrift
+import be.digitalia.mediasession2mqtt.mqttmediaplayer.resolveArtworkPng
+import be.digitalia.mediasession2mqtt.mqttmediaplayer.toArtworkSource
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.toMQTTPlaybackStateOrNull
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.toMediaDurationInMillis
 import be.digitalia.mediasession2mqtt.mqttmediaplayer.toMediaTitle
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.fold
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -88,6 +92,19 @@ class MainWorker(
             }
         }.buffer(Channel.RENDEZVOUS)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val mediaArtworkFlow: Flow<ByteArray> =
+        currentMediaControllerDetector.currentMediaController.flatMapLatest { mediaController ->
+            when (mediaController) {
+                null -> flowOf(ArtworkSource.None)
+                else -> mediaController.metadataFlow
+                    .map { it.toArtworkSource(mediaController.packageName.orEmpty()) }
+            }
+        }
+            .distinctUntilChanged()
+            .mapLatest { resolveArtworkPng(context, it) }
+            .buffer(Channel.RENDEZVOUS)
+
     private suspend fun monitorSettings() {
         // The publishing coroutine is only active when settings are valid and the active network is connected
         settingsProvider.connectionSettings
@@ -104,6 +121,7 @@ class MainWorker(
                                 launch { publishApplicationId(client, qosLevel, deviceId) }
                                 launch { publishPlaybackState(client, qosLevel, deviceId) }
                                 launch { publishMediaMetadata(client, qosLevel, deviceId) }
+                                launch { publishMediaArtwork(client, qosLevel, deviceId) }
                             }
                         }
                     } finally {
@@ -232,6 +250,23 @@ class MainWorker(
         }
     }
 
+    private suspend fun publishMediaArtwork(
+        client: MQTTPublishClient,
+        qosLevel: MQTTQoSLevel,
+        deviceId: Int
+    ) {
+        mediaArtworkFlow.fold(null as ByteArray?) { previousArtwork, artwork ->
+            if (!previousArtwork.contentEquals(artwork)) {
+                client.tryConnectAndPublish(
+                    qosLevel,
+                    "$ROOT_TOPIC/$deviceId/$MEDIA_ARTWORK_SUB_TOPIC",
+                    artwork
+                )
+            }
+            artwork
+        }
+    }
+
     fun start() {
         coroutineScope.launch {
             monitorSettings()
@@ -258,6 +293,7 @@ class MainWorker(
         private const val PLAYBACK_POSITION_SUB_TOPIC = "playbackPosition"
         private const val MEDIA_TITLE_SUB_TOPIC = "mediaTitle"
         private const val MEDIA_DURATION_SUB_TOPIC = "mediaDuration"
+        private const val MEDIA_ARTWORK_SUB_TOPIC = "mediaArtwork"
 
         private const val HASS_ROOT_TOPIC = "homeassistant"
         private val HASS_SENSORS = listOf(
@@ -300,6 +336,14 @@ class MainWorker(
                 subTopic = MEDIA_DURATION_SUB_TOPIC,
                 deviceClass = "duration",
                 unitOfMeasurement = "ms"
+            ),
+            Sensor(
+                name = "Media Artwork",
+                serializedName = "media_artwork",
+                icon = "mdi:image",
+                subTopic = MEDIA_ARTWORK_SUB_TOPIC,
+                type = "image",
+                contentType = "image/png"
             )
         )
     }

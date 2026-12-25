@@ -159,6 +159,10 @@ Note that many applications don't report any title, for example: Netflix, Disney
 
 The duration of the currently playing or paused media in milliseconds, or an empty String (`""`) if no media is currently playing or paused or the duration is unavailable.
 
+### mediaSession/{deviceId}/mediaArtwork
+
+PNG image bytes (scaled to at most 256 px) for the currently active MediaSession, resolved in priority order from `MediaMetadata` bitmaps, `MediaMetadata` artwork URIs (`http`/`https`/`content`), or the active application's icon via `PackageManager`. Published as an empty payload when no MediaSession is active. Registered via Home Assistant MQTT Image Discovery as `image.mediasession2mqtt_{deviceId}_media_artwork`.
+
 ## A note about the Netflix app
 
 The Netflix app reports the `playing` state right from the home screen, especially if video previews are enabled. To limit this effect, you can disable video previews in Netflix or add a condition in your home automation rules to ignore the action if the Netflix application id is detected.

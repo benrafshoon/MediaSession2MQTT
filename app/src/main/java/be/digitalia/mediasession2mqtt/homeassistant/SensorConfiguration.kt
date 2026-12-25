@@ -30,7 +30,8 @@ private fun JsonWriter.writeSensor(
     sensorIcon: String,
     sensorTopic: String,
     sensorDeviceClass: String?,
-    sensorUnitOfMeasurement: String?
+    sensorUnitOfMeasurement: String?,
+    sensorContentType: String?
 ) {
     beginObject()
 
@@ -40,8 +41,15 @@ private fun JsonWriter.writeSensor(
     value(sensorUniqueId)
     name("icon")
     value(sensorIcon)
-    name("state_topic")
-    value(sensorTopic)
+    if (sensorContentType != null) {
+        name("image_topic")
+        value(sensorTopic)
+        name("content_type")
+        value(sensorContentType)
+    } else {
+        name("state_topic")
+        value(sensorTopic)
+    }
     name("device")
     writeDeviceInfo(deviceId)
     name("device")
@@ -68,7 +76,8 @@ fun createSensorDiscoveryConfiguration(deviceId: Int, sensor: Sensor, sensorTopi
             sensorIcon = sensor.icon,
             sensorTopic = sensorTopic,
             sensorDeviceClass = sensor.deviceClass,
-            sensorUnitOfMeasurement = sensor.unitOfMeasurement
+            sensorUnitOfMeasurement = sensor.unitOfMeasurement,
+            sensorContentType = sensor.contentType
         )
     }
     return writer.toString()

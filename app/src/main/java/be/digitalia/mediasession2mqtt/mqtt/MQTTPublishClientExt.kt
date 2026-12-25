@@ -17,6 +17,15 @@ suspend fun MQTTPublishClient.tryConnectAndPublish(
     qosLevel: MQTTQoSLevel,
     topic: String,
     payload: String
+): Boolean = tryConnectAndPublish(qosLevel, topic, payload.encodeToByteArray())
+
+/**
+ * Swallows exceptions and returns true in case of success
+ */
+suspend fun MQTTPublishClient.tryConnectAndPublish(
+    qosLevel: MQTTQoSLevel,
+    topic: String,
+    payload: ByteArray
 ): Boolean {
     return try {
         connectAndPublish(qosLevel, topic, payload)
