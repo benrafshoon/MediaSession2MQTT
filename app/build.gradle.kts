@@ -17,11 +17,11 @@ android {
         androidResources.localeFilters += listOf("en")
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("KEYSTORE_FILE")
-            if (!keystorePath.isNullOrEmpty()) {
-                storeFile = file(keystorePath)
+    val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
+    if (!releaseKeystorePath.isNullOrEmpty()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
@@ -31,9 +31,7 @@ android {
 
     buildTypes {
         release {
-            if (!System.getenv("KEYSTORE_FILE").isNullOrEmpty()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
