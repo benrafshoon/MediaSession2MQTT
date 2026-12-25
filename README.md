@@ -145,6 +145,10 @@ Examples of possible values:
 - `com.apple.atve.android.appletv`: Apple TV+
 - `org.videolan.vlc`: VLC Media Player
 
+### mediaSession/{deviceId}/applicationName
+
+The friendly application name resolved from Android's `PackageManager` for the currently active MediaSession (falling back to the application id if unavailable), or an empty String (`""`) if no MediaSession is currently active.
+
 ### mediaSession/{deviceId}/mediaTitle
 
 The title of the currently playing or paused media, or an empty String (`""`) if no media is currently playing or paused or the title is unavailable.

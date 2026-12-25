@@ -1,7 +1,9 @@
 package be.digitalia.mediasession2mqtt
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.session.PlaybackState
+import android.os.Build
 import be.digitalia.mediasession2mqtt.connectivity.ConnectivityChecker
 import be.digitalia.mediasession2mqtt.homeassistant.Sensor
 import be.digitalia.mediasession2mqtt.homeassistant.createSensorDiscoveryConfiguration
@@ -134,17 +136,47 @@ class MainWorker(
         }
     }
 
+    private fun resolveApplicationName(packageName: String): String {
+        if (packageName.isEmpty()) {
+            return ""
+        }
+        return try {
+            val packageManager = context.packageManager
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getApplicationInfo(
+                    packageName,
+                    PackageManager.ApplicationInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, 0)
+            }
+            packageManager.getApplicationLabel(appInfo).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            packageName
+        }
+    }
+
     private suspend fun publishApplicationId(
         client: MQTTPublishClient,
         qosLevel: MQTTQoSLevel,
         deviceId: Int
     ) {
-        applicationIdFlow.collect { applicationId ->
+        applicationIdFlow.fold(null as String?) { previousApplicationName, applicationId ->
             client.tryConnectAndPublish(
                 qosLevel,
                 "$ROOT_TOPIC/$deviceId/$APPLICATION_ID_SUB_TOPIC",
                 applicationId
             )
+            val applicationName = resolveApplicationName(applicationId)
+            if (previousApplicationName != applicationName) {
+                client.tryConnectAndPublish(
+                    qosLevel,
+                    "$ROOT_TOPIC/$deviceId/$APPLICATION_NAME_SUB_TOPIC",
+                    applicationName
+                )
+            }
+            applicationName
         }
     }
 
@@ -221,6 +253,7 @@ class MainWorker(
 
         private const val ROOT_TOPIC = "mediaSession"
         private const val APPLICATION_ID_SUB_TOPIC = "applicationId"
+        private const val APPLICATION_NAME_SUB_TOPIC = "applicationName"
         private const val PLAYBACK_STATE_SUB_TOPIC = "playbackState"
         private const val PLAYBACK_POSITION_SUB_TOPIC = "playbackPosition"
         private const val MEDIA_TITLE_SUB_TOPIC = "mediaTitle"
@@ -247,6 +280,12 @@ class MainWorker(
                 serializedName = "application_id",
                 icon = "mdi:application",
                 subTopic = APPLICATION_ID_SUB_TOPIC
+            ),
+            Sensor(
+                name = "Application Name",
+                serializedName = "application_name",
+                icon = "mdi:application",
+                subTopic = APPLICATION_NAME_SUB_TOPIC
             ),
             Sensor(
                 name = "Media Title",
